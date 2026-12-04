@@ -1,0 +1,12 @@
+[package]
+name = "wheel-core"
+version = "0.1.0"
+edition = "2021"
+description = "Rust port of the pure wheel logic (weighted selection, angle math, WCAG contrast) from the 2D Tech Wheel app"
+license = "MIT"
+publish = false
+
+[dependencies]
+rand = "0.9"
+
+[dev-dependencies]

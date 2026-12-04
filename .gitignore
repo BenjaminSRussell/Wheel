@@ -57,3 +57,6 @@ temp/
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Rust build output (rust/)
+target/
