@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
-import { WHEEL_CONFIG } from '../config/appConfig.js';
-import { auditSegmentContrast, bestTextColor, toCssHex } from '../utils/contrast.js';
+import { WHEEL_CONFIG } from '../config.js';
+import { core } from '../core.js';
+
+const WCAG_AA_NORMAL = 4.5;
 
 export class Wheel {
   constructor(scene, config = {}) {
@@ -36,7 +38,10 @@ export class Wheel {
 
   _buildWheel() {
     // Warn about segment colors whose labels would be hard to read (#28).
-    for (const warning of auditSegmentContrast(this.segments)) {
+    const audited = this.segments.map(({ label, color }) => ({ label, color }));
+    for (const warning of JSON.parse(
+      core.audit_segment_contrast(JSON.stringify(audited), WCAG_AA_NORMAL),
+    )) {
       console.warn(`[Wheel] ${warning.message}`);
     }
     this.segments.forEach((segment) => {
@@ -103,11 +108,11 @@ export class Wheel {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     // Label color follows the segment so light segments get dark text.
-    const textColor = bestTextColor(segmentColor);
-    context.strokeStyle = toCssHex(textColor === 0xffffff ? 0x000000 : 0xffffff);
+    const textColor = core.best_text_color(segmentColor);
+    context.strokeStyle = core.to_css_hex(textColor === 0xffffff ? 0x000000 : 0xffffff);
     context.lineWidth = 3;
     context.strokeText(text, canvas.width / 2, canvas.height / 2);
-    context.fillStyle = toCssHex(textColor);
+    context.fillStyle = core.to_css_hex(textColor);
     context.fillText(text, canvas.width / 2, canvas.height / 2);
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -198,39 +203,20 @@ export class Wheel {
     });
   }
 
+  /** Segment under the pointer; geometry is computed in Rust. */
   getCurrentSegment() {
-    const pointerAngle = -Math.PI / 2;
     const wheelAngle = this.wheelGroup.rotation.z;
-    const twoPi = 2 * Math.PI;
-
-    for (const [index, segment] of this.segments.entries()) {
-      const startAngle = (((segment.startRad + wheelAngle) % twoPi) + twoPi) % twoPi;
-      const endAngle = (((segment.endRad + wheelAngle) % twoPi) + twoPi) % twoPi;
-
-      const isInSegment =
-        startAngle <= endAngle
-          ? pointerAngle >= startAngle && pointerAngle < endAngle
-          : pointerAngle >= startAngle || pointerAngle < endAngle;
-
-      if (isInSegment) {
-        return {
-          index,
-          label: segment.label,
-          wheelAngle,
-          pointerAngle,
-          segmentStart: startAngle,
-          segmentEnd: endAngle,
-        };
-      }
-    }
-
-    return {
-      index: 0,
-      label: this.segments[0]?.label ?? 'Unknown',
+    const [index, segmentStart, segmentEnd] = core.current_segment(
+      this.segments.length,
       wheelAngle,
-      pointerAngle,
-      segmentStart: 0,
-      segmentEnd: Math.PI / 4,
+    );
+    return {
+      index,
+      label: this.segments[index]?.label ?? 'Unknown',
+      wheelAngle,
+      pointerAngle: core.pointer_angle(),
+      segmentStart,
+      segmentEnd,
     };
   }
 }

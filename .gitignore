@@ -57,3 +57,11 @@ temp/
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Rust / WASM build output
+target/
+pkg/
+pkg-node/
+parity/.orig/
+test-results/
+playwright-report/

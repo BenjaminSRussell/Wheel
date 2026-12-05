@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
-import { CONFETTI_CONFIG } from '../config/appConfig.js';
-import {
-  cryptoRandomFloat,
-  cryptoRandomFloatRange,
-  cryptoRandomSignedRange,
-  cryptoRandomArrayElement,
-} from '../utils/crypto.js';
+import { CONFETTI_CONFIG } from '../config.js';
+import { core } from '../core.js';
+
+// Randomness comes from the Rust core (getrandom -> crypto.getRandomValues).
+const cryptoRandomFloat = () => core.random_float();
+const cryptoRandomFloatRange = (min, max) => core.random_float_range(min, max);
+const cryptoRandomSignedRange = (range) => core.random_signed_range(range);
+const cryptoRandomArrayElement = (array) => array[core.random_index(array.length)];
 
 export class ConfettiSystem {
   constructor(scene) {

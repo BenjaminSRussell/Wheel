@@ -50,11 +50,12 @@ start_dev_server() {
     done
     cleanup() {
         jobs -p | xargs -r kill
-        pkill -f "live-server.*$PORT" 2>/dev/null || true
+        pkill -f "wheel-server" 2>/dev/null || true
         exit 0
     }
     trap cleanup SIGINT SIGTERM EXIT
-    npm start &
+    npm run build
+    PORT=$PORT npm start &
     SERVER_PID=$!
     wait $SERVER_PID
 }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 import { Wheel } from './components/Wheel.js';
-import { APP_CONFIG } from './config/appConfig.js';
-import { SpinController } from './controllers/SpinController.js';
+import { APP_CONFIG } from './config.js';
+import { core } from './core.js';
 import { ConfettiSystem } from './effects/ConfettiSystem.js';
 import {
   loadFxSettings,
@@ -10,14 +10,15 @@ import {
   saveFxSettings,
   shouldPulseLeds,
   shouldSpawnConfetti,
-} from './utils/fxSettings.js';
+} from './fx.js';
 import {
   pushSpinHistory,
   saveSegments,
   exportPreset,
   importPreset,
   MIN_SEGMENTS,
-} from './utils/segmentStore.js';
+} from './segments.js';
+import { SpinController } from './spin.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(APP_CONFIG.scene.backgroundColor);
@@ -87,26 +88,14 @@ if (!winnerOverlay || !winnerSegmentName || !spinAgainButton) {
   throw new Error('Winner modal elements not found');
 }
 
-/** Shareable spin result via URL hash (#26). Format: #spin=<b64url(json)> */
+/** Shareable spin result via URL hash (#26); encoding/decoding is done in Rust. */
 function encodeSpinShare(payload) {
-  const json = JSON.stringify(payload);
-  let b64 = btoa(unescape(encodeURIComponent(json)))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_');
-  while (b64.endsWith('=')) b64 = b64.slice(0, -1);
-  return `#spin=${b64}`;
+  return core.encode_spin_share(payload.winner, JSON.stringify(payload.segments));
 }
 
 function decodeSpinShare(hash) {
-  const m = (hash || '').match(/[#&?]spin=([A-Za-z0-9_-]+)/);
-  if (!m) return null;
-  try {
-    let b64 = m[1].replaceAll('-', '+').replaceAll('_', '/');
-    while (b64.length % 4) b64 += '=';
-    return JSON.parse(decodeURIComponent(escape(atob(b64))));
-  } catch {
-    return null;
-  }
+  const decoded = core.decode_spin_share(hash || '');
+  return decoded === undefined ? null : JSON.parse(decoded);
 }
 
 function currentSegmentLabels() {
@@ -265,6 +254,7 @@ function animate() {
 }
 
 animate();
+document.body.dataset.wheelReady = 'true';
 
 let resizeTimeout;
 function handleResize() {
