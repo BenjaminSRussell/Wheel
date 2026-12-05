@@ -46,6 +46,8 @@ jobs:
           cache: npm
       - run: cargo install wasm-pack --locked
       - run: npm ci
+      - name: Build the web WASM package (pkg/, imported by the shell)
+        run: npm run build:wasm
       - name: Lint and format the JS shell
         run: npm run lint:ci && npm run format:check
       - name: npm audit
