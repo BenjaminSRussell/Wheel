@@ -235,6 +235,11 @@ pub fn current_segment(count: usize, wheel_angle: f64) -> Vec<f64> {
     vec![i as f64, s, e]
 }
 
+#[wasm_bindgen]
+pub fn pointer_angle() -> f64 {
+    wheel::POINTER_ANGLE
+}
+
 // config
 #[wasm_bindgen]
 pub fn app_config_json(stored_segments: Option<String>) -> String {

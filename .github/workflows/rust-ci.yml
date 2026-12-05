@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p wheel-core --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+
+  web:
+    name: WASM build, parity, shell lint, Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: cargo install wasm-pack --locked
+      - run: npm ci
+      - name: Lint and format the JS shell
+        run: npm run lint:ci && npm run format:check
+      - name: npm audit
+        run: npm run audit:ci
+      - name: WASM parity (compiled WASM in Node vs goldens from the original JS)
+        run: npm run parity:wasm
+      - name: Goldens are reproducible from the original JS
+        run: |
+          node parity/gen_golden.mjs
+          git diff --exit-code parity/golden
+      - name: Build site
+        run: npm run build
+      - name: Playwright smoke test (Rust server + real page)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: test-results/
+          if-no-files-found: ignore

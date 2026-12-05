@@ -26,7 +26,15 @@ const recommendedRules = {
 
 export default [
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'config/.prettierrc.json'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/pkg/**',
+      '**/pkg-node/**',
+      'parity/.orig/**',
+      'config/.prettierrc.json',
+    ],
   },
   {
     files: ['src/**/*.js'],
@@ -99,17 +107,13 @@ export default [
   eslintConfigPrettier,
 
   {
-    files: ['src/**/__tests__/**/*.js'],
+    // Node-side tooling and tests: plain recommended rules only.
+    files: ['scripts/**/*.mjs', 'parity/**/*.mjs', 'tests/**/*.js', 'playwright.config.js'],
     languageOptions: {
-      globals: {
-        ...globals.jest,
-      },
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.es2023 },
     },
-    rules: {
-      'import-x/no-extraneous-dependencies': [
-        'error',
-        { devDependencies: true, optionalDependencies: false },
-      ],
-    },
+    rules: { ...js.configs.recommended.rules },
   },
 ];

@@ -92,38 +92,40 @@ graph TD
    cd 2d-tech-wheel
    ```
 
-2. **Install dependencies:**
+2. **Install prerequisites:** Node 20+, Rust (stable, edition 2024) with the `wasm32-unknown-unknown` target, and `wasm-pack`
+   (`rustup target add wasm32-unknown-unknown && cargo install wasm-pack`). Then:
    ```bash
    npm install
    ```
 
+### Architecture
+
+All logic is Rust, in `crates/wheel-core` (math, weighted selection, contrast, FX settings, segment
+store validation, spin physics state machine, config, share links, randomness). It builds natively
+(for `cargo test`) and to WASM via `wasm-bindgen`/`wasm-pack`. The JS left in `src/` is the browser
+shell: Three.js rendering (`components/Wheel.js`, `effects/ConfettiSystem.js`), DOM wiring
+(`main.js`), `localStorage`/Web Audio/rAF glue, and `core.js`, which loads the WASM.
+`crates/wheel-server` is a small Rust static server (replaces `start-server.js`/live-server).
+
 ### Running the Project
 
-1. **Start the development server:**
+```bash
+npm run build   # wasm-pack (web target) + copy shell, three.js and wasm into ./dist
+npm start       # cargo run --release -p wheel-server -- dist  ->  http://127.0.0.1:8080
+```
 
-   ```bash
-   npm run dev
-   ```
-
-   This will start a live server on `http://127.0.0.1:8080` and automatically open your browser.
-
-2. **Alternative - Manual server:**
-   ```bash
-   npm start
-   ```
-   Then manually navigate to `http://127.0.0.1:8080` in your browser.
+`PORT` (default `8080`) and `HOST` (default `127.0.0.1`) select the listen address; the server sends
+`Access-Control-Allow-Origin: *` (as the previous `live-server --cors` did) and `X-Content-Type-Options: nosniff`.
 
 ---
 
 ## Code Quality Checks
 
-The project ships with automated quality tooling to keep the codebase consistent and secure:
-
-- `npm run lint:ci` — ESLint (flat config) with modern rules from Unicorn, SonarJS, Security, Import-X, and more, failing on any warning.
-- `npm run format:check` — Prettier validation across JS/JSON/HTML/CSS/Markdown/YAML files.
-- `npm run test:ci` — Run Jest tests with coverage in CI mode.
-- `npm run audit:ci` — `npm audit --omit dev --audit-level=moderate` to surface vulnerable runtime dependencies.
-- `npm run check:quality` — Convenience task that runs all of the above sequentially.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
+- `npm run parity:wasm` - builds the WASM (nodejs target) and runs `parity/wasm_parity.test.mjs` against the goldens
+- `npm run lint:ci` / `npm run format:check` - ESLint and Prettier for the remaining JS shell
+- `npm run test:e2e` - Playwright smoke test (needs `npm run build` and `npx playwright install chromium`)
+- `cargo audit` and `npm run audit:ci` - dependency audits
 
 ### Pre-commit Hooks
 
@@ -131,60 +133,45 @@ The project uses Husky and lint-staged to automatically run quality checks befor
 
 - ESLint with auto-fix on staged JavaScript files
 - Prettier formatting on all staged files
-- Jest tests for changed test files
+- rustfmt on staged Rust files
 
 Install hooks after cloning: `npm install` (runs `npm run prepare` automatically)
 
-These commands execute in CI for Node 18 and Node 20 to guarantee cross-version compatibility.
+CI (`.github/workflows/rust-ci.yml`) runs all of the above. Local runs are recorded in `LOCAL_EVIDENCE.md`.
 
 ---
 
-## Testing
+## Testing and parity
 
-The project includes comprehensive unit tests using Jest:
+The original Jest tests were ported to Rust unit tests (`cargo test`, next to each module in
+`crates/wheel-core/src`). Behaviour is pinned to the original JavaScript by golden files:
 
 ```bash
-npm test          # Run tests with coverage
-npm run test:watch # Run tests in watch mode
-npm run test:ci   # Run tests in CI mode
+node parity/gen_golden.mjs   # re-generate parity/golden/*.json from the ORIGINAL JS (git ref c611045)
+cargo test -p wheel-core --test parity   # native Rust vs goldens
+npm run parity:wasm                      # compiled WASM (Node) vs goldens
 ```
 
-Tests cover:
-
-- Utility functions (crypto, math helpers)
-- Spin controller physics logic
-- Repository-level anti-pattern detection (no emojis, no empty catch blocks)
-
-Test files are located alongside their source code in `__tests__` directories.
+Floats compare with a 1e-9 relative tolerance (absolute below magnitude 1) because V8 and Rust's libm may differ in the last
+ulp for `pow`; seeded spin simulations (mulberry32 RNG injected into both implementations) match step for step.
+Randomness is injectable (`Rng` trait): `CryptoRng` (getrandom -> `crypto.getRandomValues` in WASM), `SeededRng`, `SequenceRng`.
 
 ---
 
 ## How to Customize
 
-All runtime configuration lives in **`src/config/appConfig.js`**. It is the single source of truth: components such as `Wheel.js` read from it and hold no defaults of their own.
+All runtime configuration lives in **`crates/wheel-core/src/config.rs`** (rebuild with `npm run build`). It is the single source of truth: components such as `Wheel.js` read from it and hold no defaults of their own.
 
 ### Changing Wheel Segments (Labels and Colors)
 
-1. **Open `src/config/appConfig.js`**.
-2. Edit the `DEFAULT_WHEEL_SEGMENTS` array:
-
-   ```javascript
-   const DEFAULT_WHEEL_SEGMENTS = [
-     { label: 'Haunted House', color: 0x1a0a00 },
-     { label: 'Pumpkin Patch', color: 0xff6600 },
-     // ...
-   ];
-   ```
+1. **Open `crates/wheel-core/src/config.rs`**.
+2. Edit `default_wheel_segments()` (`("Haunted House", 0x1a0a00), ...`).
 
 3. `label` is the text and `color` is a `0xRRGGBB` number. An optional `weight` biases landing odds (see below).
 4. Add or remove entries freely. The wheel recomputes segment angles automatically.
 5. Segments saved in the in-app editor (localStorage) override these defaults until cleared.
 
-Physics (`PHYSICS_CONFIG`), confetti (`CONFETTI_CONFIG`), LEDs (`LED_CONFIG`) and UI text (`UI_CONFIG`) are all in the same file.
-
-### Type checking
-
-Core modules (`src/utils`, `src/controllers`, `src/config`) are type-checked with TypeScript in `checkJs` strict mode using JSDoc annotations and shared types in `src/types/wheel.d.ts`. The browser still loads plain ES modules, so there's no build step. Run `npm run typecheck`; CI runs it too. To migrate another module, add JSDoc types and widen `include` in `tsconfig.json`.
+Physics, confetti, LEDs and UI text are all in the same file.
 
 ### Weighted Segments & Effects Settings
 
@@ -217,9 +204,7 @@ The codebase has been recently consolidated and optimized for better maintainabi
 
 ### **Shared Utilities**
 
-- **Crypto Utils** (`src/utils/crypto.js`): Centralized secure random number generation
-- **Math Utils** (`src/utils/math.js`): Common mathematical functions and constants
-- **Consolidated Exports** (`src/utils/index.js`): Single import point for all utilities
+- **Crypto / Math** (`crates/wheel-core/src/{crypto,math}.rs`): secure, injectable randomness and angle helpers
 
 ### **Configuration Management**
 
@@ -290,7 +275,7 @@ After a spin, **Copy share link** writes a `#spin=` hash URL that reopens the wi
 ## Segment color contrast
 
 Segment labels are drawn in black or white, whichever has the higher WCAG
-contrast against the segment color (`src/utils/contrast.js`). On startup the
+contrast against the segment color (`crates/wheel-core/src/contrast.rs`). On startup the
 wheel logs a `console.warn` for any segment whose label contrast is below
 WCAG AA (4.5:1). The default palette passes; check custom colors with
 `auditSegmentContrast(segments)`.
