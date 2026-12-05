@@ -25,6 +25,7 @@ test('loads, renders the wheel, and a spin yields a result via the WASM core', a
   await page.waitForTimeout(500);
   const shot = await page.screenshot();
   expect(shot.length).toBeGreaterThan(20_000);
+  if (process.env.E2E_SCREENSHOT) await page.screenshot({ path: process.env.E2E_SCREENSHOT });
   await expect(page.locator('#webglFallback')).toHaveAttribute('data-visible', 'false');
 
   // Spin: the winner label must come from the configured segments (Rust-defined config).
