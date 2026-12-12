@@ -1,0 +1,12 @@
+[package]
+name = "wheel-server"
+description = "Small static file server for the built Decision Wheel (replaces start-server.js / live-server)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tiny_http = "0.12"
+
+[dev-dependencies]
+ureq = "2"

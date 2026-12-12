@@ -93,8 +93,8 @@ function processUser(user) {
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Run the development server: `npm start`
-4. Run tests: `npm test`
+3. Build and run the server: `npm run build && npm start`
+4. Run tests: `cargo test --workspace`
 
 ## Code Quality Checks
 
@@ -102,7 +102,7 @@ The project uses automated tooling to maintain code quality:
 
 - **ESLint**: Linting with modern rules
 - **Prettier**: Code formatting
-- **Jest**: Unit testing with coverage
+- **cargo test / clippy / rustfmt**: Rust unit tests and lints; Playwright for the browser smoke test
 - **Husky**: Pre-commit hooks
 - **lint-staged**: Run linters on staged files
 
@@ -112,7 +112,7 @@ Before each commit, the following checks run:
 
 - ESLint with auto-fix
 - Prettier formatting
-- Jest tests for changed files
+- rustfmt on staged Rust files
 
 ### Quality Checks
 
@@ -120,7 +120,7 @@ Before each commit, the following checks run:
 npm run lint        # Check for linting errors
 npm run lint:fix    # Fix linting errors
 npm run format      # Format code
-npm run test        # Run tests with coverage
+cargo test          # Run Rust tests
 npm run check:quality # Run all quality checks
 ```
 
@@ -151,7 +151,7 @@ Tests should be:
 
 ## Configuration
 
-All runtime constants are defined in `src/config/appConfig.js`. Avoid hardcoding values throughout the codebase.
+All runtime constants are defined in `crates/wheel-core/src/config.rs`. Avoid hardcoding values throughout the codebase.
 
 ## License
 

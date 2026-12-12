@@ -7,7 +7,7 @@ kill_port_8080() {
     if [ -n "$PIDS" ]; then
         echo "$PIDS" | xargs kill -9 2>/dev/null || true
     fi
-    pkill -f "live-server" 2>/dev/null || true
+    pkill -f "wheel-server" 2>/dev/null || true
 }
 
 clean_dependencies() {
